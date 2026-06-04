@@ -1,30 +1,33 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace DAL.Models
 {
     public class Pet
     {
         [Key]
-        public int Id { get; set; }
-        public int Pet_OwnerId { get; set; }
+        public int Pet_Id { get; set; }
 
         [Required]
-        public string Name { get; set; }
+        public string Pet_Owner_Id { get; set; } = string.Empty;
 
-        public string Type { get; set; } 
-        public int Age { get; set; } 
-        public string Gender { get; set; } 
-        public string? Photo { get; set; } 
+        [Required, MaxLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required, MaxLength(50)]
+        public string Type { get; set; } = string.Empty;
+
+        public int Age { get; set; }
+
+        [MaxLength(10)]
+        public string? Gender { get; set; }
+
+        [MaxLength(500)]
+        public string? Photo { get; set; }
+
         public bool Is_Deleted { get; set; } = false;
 
-        // --- Navigation Property ---
-        [ForeignKey(nameof(Pet_OwnerId))]      
-        public  Pet_Owner Pet_Owner { get; set; } /// nav propery
+        [ForeignKey(nameof(Pet_Owner_Id))]
+        public Pet_Owner? Pet_Owner { get; set; }
     }
 }

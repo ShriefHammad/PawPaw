@@ -1,44 +1,35 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace DAL.Models
 {
-	public class Comment
-	{
-		
-		public int ID { get; set; }
+    public class Comment
+    {
+        [Key]
+        public int Comment_Id { get; set; }
 
-		[Required]
-		public int PostId { get; set; }
+        [Required]
+        public string User_Id { get; set; } = string.Empty;
 
-		[Required]
-		public int UserId { get; set; }
+        [Required]
+        public int Post_Id { get; set; }
 
-		public string? Content { get; set; }
+        public string? Content { get; set; }
 
-		public string? Photo { get; set; }    //?
+        [MaxLength(500)]
+        public string? Photo { get; set; }
 
-		public DateTime Created_At { get; set; }// flu api
-	  
-		public bool Is_Deleted { get; set; } = false;
+        public DateTime Created_At { get; set; } = DateTime.UtcNow;
 
+        public bool Is_Deleted { get; set; } = false;
 
-		// nav prpperties
-		[ForeignKey(nameof(UserId))]
-		public User User { get; set; }// comment has one user    
+        [ForeignKey(nameof(User_Id))]
+        public User? User { get; set; }
 
+        [ForeignKey(nameof(Post_Id))]
+        public Post? Post { get; set; }
 
-        [ForeignKey(nameof(PostId))]
-        public Post Post { get; set; }  // comm has one post
-
-		// like/comment nav prop
-
-		public ICollection<Like_Comment> Likes_Comment{ get; set; } = new HashSet<Like_Comment>(); // one comeent has many likes
-
-	}
+        public ICollection<Comment_Like> Comment_Likes { get; set; }
+            = new HashSet<Comment_Like>();
+    }
 }

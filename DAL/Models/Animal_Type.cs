@@ -1,33 +1,28 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace DAL.Models
 {
     public class Animal_Type
     {
         [Key]
-        public int ID { get; set; }
+        public int Animal_Type_Id { get; set; }
 
         [Required]
-        public int CategoryId { get; set; }
+        public int Category_Id { get; set; }
 
-        public string Name { get; set; }
+        [Required, MaxLength(100)]
+        public string Name { get; set; } = string.Empty;
 
-        public string? PicUrl { get; set; }
+        [MaxLength(500)]
+        public string? Pic_Url { get; set; }
 
-        public bool IsDeleted { get; set; } = false;
+        public bool Is_Deleted { get; set; } = false;
 
-        /// Navigation Property => one animal type has one category
-        public  Category Category { get; set; } 
+        [ForeignKey(nameof(Category_Id))]
+        public Category? Category { get; set; }
 
-        /// /  nav property one animal type has many products
-
-        public ICollection<Product> Products { get; set; } = new HashSet<Product>();
-
+        public ICollection<Product> Products { get; set; }
+            = new HashSet<Product>();
     }
-}       
+}

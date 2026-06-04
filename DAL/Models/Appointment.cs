@@ -1,35 +1,35 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace DAL.Models
 {
     public class Appointment
     {
-        
         [Key]
-        public int Id { get; set; }
+        public int Appointment_Id { get; set; }
 
-       
-        public int Owner_Id { get; set; }
-        public int Vet_Id { get; set; }      
+        [Required]
+        public string Pet_Owner_Id { get; set; } = string.Empty;
+
+        [Required]
+        public string Vet_Id { get; set; } = string.Empty;
+
+        [Required]
         public DateTime Date { get; set; }
+
+        [Required, MaxLength(50)]
         public string Status { get; set; } = "Pending";
+
         public int Row_Version { get; set; } = 1;
+
         public bool Is_Deleted { get; set; } = false;
-        public DateTime Created_At { get; set; }
 
+        public DateTime Created_At { get; set; } = DateTime.UtcNow;
 
-        //navs
-
-        [ForeignKey(nameof(Owner_Id))]
-        public  Pet_Owner Owner { get; set; } = null!;
+        [ForeignKey(nameof(Pet_Owner_Id))]
+        public Pet_Owner? Pet_Owner { get; set; }
 
         [ForeignKey(nameof(Vet_Id))]
-        public  Vet Vet { get; set; } = null!;
+        public Vet? Vet { get; set; }
     }
 }

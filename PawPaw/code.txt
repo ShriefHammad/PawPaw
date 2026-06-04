@@ -1,0 +1,1930 @@
+﻿
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\.config\dotnet-tools.json
+// ==========================================
+
+
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "dotnet-ef": {
+      "version": "10.0.7",
+      "commands": [
+        "dotnet-ef"
+      ],
+      "rollForward": false
+    }
+  }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\Admin\Admin_CategoriesController.cs
+// ==========================================
+
+
+using Core.Dtos.Admin;
+using Core.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers.Admin
+{
+    [Route("api/admin/categories")]
+    [Authorize(Roles = "Admin")]
+    public class Admin_CategoriesController : PawPaw_Api_Controller
+    {
+        private readonly IAdmin_Category_Service _admin_Category_Service;
+        private readonly IFile_Service _file_Service;
+
+        private const string Category_Pic_Folder = "categories";
+
+        public Admin_CategoriesController(
+            IAdmin_Category_Service admin_Category_Service,
+            IFile_Service file_Service)
+        {
+            _admin_Category_Service = admin_Category_Service;
+            _file_Service = file_Service;
+        }
+
+        /// <summary>Returns all categories. Use ?include_deleted=true to include soft-deleted.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] bool include_deleted = false)
+        {
+            var result = await _admin_Category_Service.Get_All_Async(include_deleted);
+            return Ok(result.Data);
+        }
+
+        /// <summary>Creates a new category. Accepts multipart/form-data with optional Pic file.</summary>
+        [HttpPost]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> Create(
+            [FromForm] string name,
+            [FromForm] string? description,
+            IFormFile? pic)
+        {
+            var dto = new Category_Create_Dto
+            {
+                Name = name,
+                Description = description
+            };
+
+            if (pic is { Length: > 0 })
+            {
+                using var stream = pic.OpenReadStream();
+                dto.Pic_Url = await _file_Service.Save_Async(stream, pic.FileName, Category_Pic_Folder);
+            }
+
+            var result = await _admin_Category_Service.Create_Async(dto);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return StatusCode(201, result.Data);
+        }
+
+        /// <summary>Updates a category. Pic is optional â€” omit to keep existing image.</summary>
+        [HttpPut("{id:int}")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> Update(
+            int id,
+            [FromForm] string name,
+            [FromForm] string? description,
+            IFormFile? pic)
+        {
+            var dto = new Category_Update_Dto
+            {
+                Name = name,
+                Description = description
+            };
+
+            if (pic is { Length: > 0 })
+            {
+                using var stream = pic.OpenReadStream();
+                dto.Pic_Url = await _file_Service.Save_Async(stream, pic.FileName, Category_Pic_Folder);
+            }
+
+            var result = await _admin_Category_Service.Update_Async(id, dto);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Soft-deletes a category.</summary>
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var result = await _admin_Category_Service.Delete_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Category deleted successfully." });
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\Admin\Admin_CommentsController.cs
+// ==========================================
+
+
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers.Admin
+{
+    [Route("api/admin/comments")]
+    [Authorize(Roles = "Admin")]
+    public class Admin_CommentsController : PawPaw_Api_Controller
+    {
+        private readonly IComment_Service _comment_Service;
+
+        public Admin_CommentsController(IComment_Service comment_Service)
+        {
+            _comment_Service = comment_Service;
+        }
+
+        /// <summary>Returns all comments (paginated). Filters: ?post_id=, ?user_id=, ?include_deleted=true.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] Admin_Comment_Params @params)
+        {
+            var result = await _comment_Service.Get_All_For_Admin_Async(@params);
+            return Ok(result);
+        }
+
+        /// <summary>Soft-deletes any comment regardless of ownership.</summary>
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var result = await _comment_Service.Delete_As_Admin_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Comment deleted successfully." });
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\Admin\Admin_DoctorsController.cs
+// ==========================================
+
+
+using Core.Dtos.Doctors;
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers.Admin
+{
+    [Route("api/admin/doctors")]
+    [Authorize(Roles = "Admin")]
+    public class Admin_DoctorsController : PawPaw_Api_Controller
+    {
+        private readonly IDoctorService _doctor_Service;
+
+        public Admin_DoctorsController(IDoctorService doctor_Service)
+        {
+            _doctor_Service = doctor_Service;
+        }
+
+        /// <summary>Returns all doctors (paginated). Use ?include_deleted=true to include soft-deleted.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] Admin_Doctor_Params @params)
+        {
+            var result = await _doctor_Service.Get_All_For_Admin_Async(@params);
+            return Ok(result);
+        }
+
+        /// <summary>Creates a new doctor account (full Vet record + Identity user + working hours).</summary>
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] Doctor_Create_Dto dto)
+        {
+            var result = await _doctor_Service.Create_Async(dto);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return StatusCode(201, result.Data);
+        }
+
+        /// <summary>Updates an existing doctor's profile and working hours.</summary>
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Update(string id, [FromBody] Doctor_Update_Dto dto)
+        {
+            var result = await _doctor_Service.Update_Async(id, dto);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Soft-deletes a doctor (sets Is_Deleted = true).</summary>
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(string id)
+        {
+            var result = await _doctor_Service.Delete_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Doctor deleted successfully." });
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\Admin\Admin_OrdersController.cs
+// ==========================================
+
+
+using Core.Dtos.Admin;
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers.Admin
+{
+    [Route("api/admin/orders")]
+    [Authorize(Roles = "Admin")]
+    public class Admin_OrdersController : PawPaw_Api_Controller
+    {
+        private readonly IAdmin_Order_Service _admin_Order_Service;
+
+        public Admin_OrdersController(IAdmin_Order_Service admin_Order_Service)
+        {
+            _admin_Order_Service = admin_Order_Service;
+        }
+
+        /// <summary>Returns all orders system-wide. Filters: ?user_id=, ?status=Pending|Confirmed|...</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] Admin_Order_Params @params)
+        {
+            var result = await _admin_Order_Service.Get_All_Async(@params);
+            return Ok(result);
+        }
+
+        /// <summary>Returns a single order with buyer info.</summary>
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> Get_By_Id(int id)
+        {
+            var result = await _admin_Order_Service.Get_By_Id_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>
+        /// Updates an order's status. Allowed transitions:
+        /// Pending -> Confirmed/Cancelled, Confirmed -> Shipped/Cancelled,
+        /// Shipped -> Delivered/Cancelled. Delivered/Cancelled are terminal.
+        /// </summary>
+        [HttpPut("{id:int}/status")]
+        public async Task<IActionResult> Update_Status(int id, [FromBody] Admin_Order_Status_Update_Dto dto)
+        {
+            var result = await _admin_Order_Service.Update_Status_Async(id, dto);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\Admin\Admin_PostsController.cs
+// ==========================================
+
+
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers.Admin
+{
+    [Route("api/admin/posts")]
+    [Authorize(Roles = "Admin")]
+    public class Admin_PostsController : PawPaw_Api_Controller
+    {
+        private readonly IPost_Service _post_Service;
+
+        public Admin_PostsController(IPost_Service post_Service)
+        {
+            _post_Service = post_Service;
+        }
+
+        /// <summary>Returns all posts (paginated). Filters: ?user_id=, ?include_deleted=true.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] Admin_Post_Params @params)
+        {
+            var result = await _post_Service.Get_All_For_Admin_Async(@params);
+            return Ok(result);
+        }
+
+        /// <summary>Soft-deletes any post regardless of ownership.</summary>
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var result = await _post_Service.Delete_As_Admin_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Post deleted successfully." });
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\Admin\Admin_ProductsController.cs
+// ==========================================
+
+
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers.Admin
+{
+    [Route("api/admin/products")]
+    [Authorize(Roles = "Admin")]
+    public class Admin_ProductsController : PawPaw_Api_Controller
+    {
+        private readonly IProduct_Service _product_Service;
+
+        public Admin_ProductsController(IProduct_Service product_Service)
+        {
+            _product_Service = product_Service;
+        }
+
+        /// <summary>
+        /// Returns all products (paginated).
+        /// Filters: ?category_id=, ?animal_type_id=, ?seller_id=, ?search=, ?include_deleted=true
+        /// Sort: ?sort=name_asc|name_desc|price_asc|price_desc
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] Admin_Product_Params @params)
+        {
+            var result = await _product_Service.Get_All_For_Admin_Async(@params);
+            return Ok(result);
+        }
+
+        /// <summary>Soft-deletes any product regardless of ownership.</summary>
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var result = await _product_Service.Delete_As_Admin_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Product deleted successfully." });
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\Admin\Admin_UsersController.cs
+// ==========================================
+
+
+using Core.Dtos.Admin;
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers.Admin
+{
+    [Route("api/admin/users")]
+    [Authorize(Roles = "Admin")]
+    public class Admin_UsersController : PawPaw_Api_Controller
+    {
+        private readonly IAdmin_User_Service _admin_User_Service;
+
+        public Admin_UsersController(IAdmin_User_Service admin_User_Service)
+        {
+            _admin_User_Service = admin_User_Service;
+        }
+
+        /// <summary>
+        /// Returns a paginated list of all users.
+        /// Filters: ?search=, ?role=Admin|User, ?user_type=Vet|Pet_Owner|User, ?include_deleted=true
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] Admin_User_Params @params)
+        {
+            var result = await _admin_User_Service.Get_All_Async(@params);
+            return Ok(result);
+        }
+
+        /// <summary>Returns a single user with roles, lock state, and Vet info if applicable.</summary>
+        [HttpGet("{id}")]
+        public async Task<IActionResult> Get_By_Id(string id)
+        {
+            var result = await _admin_User_Service.Get_By_Id_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Updates a user's profile fields. Vet-specific fields are applied only if the user is a Vet.</summary>
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Update(string id, [FromBody] Admin_User_Update_Dto dto)
+        {
+            var result = await _admin_User_Service.Update_Async(id, dto);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Soft-deletes a user (sets Is_Deleted = true). Cannot delete your own admin account.</summary>
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(string id)
+        {
+            var acting = Get_Current_User_Id();
+            if (acting is null) return Unauthorized();
+
+            var result = await _admin_User_Service.Delete_Async(id, acting);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "User deleted successfully." });
+        }
+
+        /// <summary>Bans a user (locks the account indefinitely).</summary>
+        [HttpPut("{id}/ban")]
+        public async Task<IActionResult> Ban(string id)
+        {
+            var acting = Get_Current_User_Id();
+            if (acting is null) return Unauthorized();
+
+            var result = await _admin_User_Service.Ban_Async(id, acting);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "User banned." });
+        }
+
+        /// <summary>Unbans a user (clears the lockout end date).</summary>
+        [HttpPut("{id}/unban")]
+        public async Task<IActionResult> Unban(string id)
+        {
+            var result = await _admin_User_Service.Unban_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "User unbanned." });
+        }
+
+        /// <summary>Changes a user's role. Allowed values: "Admin" or "User".</summary>
+        [HttpPut("{id}/role")]
+        public async Task<IActionResult> Change_Role(string id, [FromBody] Admin_User_Role_Update_Dto dto)
+        {
+            var acting = Get_Current_User_Id();
+            if (acting is null) return Unauthorized();
+
+            var result = await _admin_User_Service.Change_Role_Async(id, dto, acting);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\AIController.cs
+// ==========================================
+
+
+using Core.Dtos.AI;
+using Core.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    [Authorize]
+    public class AIController : ControllerBase
+    {
+        private readonly IAIService _aiService;
+
+        public AIController(IAIService aiService)
+        {
+            _aiService = aiService;
+        }
+
+        [HttpPost("pet-advice")]
+        public async Task<IActionResult> GetPetAdvice([FromForm] PetAdviceRequestDto request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Text) && request.Photo == null)
+                return BadRequest(new { errors = new[] { "Please provide either text or a photo." } });
+
+            var result = await _aiService.GetPetAdviceAsync(request.Text, request.Photo);
+            return Ok(result);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\Animal_TypesController.cs
+// ==========================================
+
+
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/animal-types")]
+    [Authorize]
+    public class Animal_TypesController : PawPaw_Api_Controller
+    {
+        private readonly IAnimal_Type_Service _animal_Type_Service;
+
+        public Animal_TypesController(IAnimal_Type_Service animal_Type_Service)
+        {
+            _animal_Type_Service = animal_Type_Service;
+        }
+
+        /// <summary>Returns animal types, optionally filtered by ?category_id=X.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] Animal_Type_Params @params)
+        {
+            var result = await _animal_Type_Service.Get_All_Async(@params);
+            return Ok(result.Data);
+        }
+
+        /// <summary>Returns a single animal type by id.</summary>
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> Get_By_Id(int id)
+        {
+            var result = await _animal_Type_Service.Get_By_Id_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\AppointmentsController.cs
+// ==========================================
+
+
+using Core.Dtos.Appointments;
+using Core.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/appointments")]
+    [Authorize]
+    public class AppointmentsController : PawPaw_Api_Controller
+    {
+        private readonly IAppointment_Service _appointment_Service;
+
+        public AppointmentsController(IAppointment_Service appointment_Service)
+        {
+            _appointment_Service = appointment_Service;
+        }
+
+        [HttpGet("me")]
+        public async Task<IActionResult> Get_My_Appointments()
+        {
+            var currentUserId = Get_Current_User_Id();
+            if (currentUserId is null)
+                return Unauthorized();
+
+            var result = await _appointment_Service.Get_My_AppointmentsAsync(currentUserId);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        [HttpGet("vet/{vetId}")]//get appointments for te vet
+        public async Task<IActionResult> Get_Appointments_For_Vet(string vetId)
+        {
+            var currentUserId = Get_Current_User_Id();
+            if (currentUserId is null)
+                return Unauthorized();
+
+            var role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+            var result = await _appointment_Service.Get_Appointments_For_VetAsync(vetId, currentUserId, role);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] Create_Appointment_Dto dto)
+        {
+            var currentUserId = Get_Current_User_Id();
+            if (currentUserId is null)
+                return Unauthorized();
+
+            var result = await _appointment_Service.Create_Async(dto, currentUserId);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return StatusCode(201, result.Data);
+        }
+
+        [HttpPut("{id}/status")]
+        public async Task<IActionResult> Update_Status(int id, [FromBody] Update_Appointment_Status_Dto dto)
+        {
+            var currentUserId = Get_Current_User_Id();
+            if (currentUserId is null)
+                return Unauthorized();
+
+            var role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+            var result = await _appointment_Service.Update_Status_Async(id, dto, currentUserId, role);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Cancel(int id)
+        {
+            var currentUserId = Get_Current_User_Id();
+            if (currentUserId is null)
+                return Unauthorized();
+
+            var role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+            var result = await _appointment_Service.Cancel_Async(id, currentUserId, role);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Appointment cancelled successfully." });
+        }
+        /// <summary>
+        /// Get list of unique patients for the logged-in doctor.
+        /// </summary>
+        [HttpGet("me/patients")]
+        public async Task<IActionResult> Get_My_Patients()
+        {
+            var currentUserId = Get_Current_User_Id();
+            if (currentUserId is null)
+                return Unauthorized();
+
+            var result = await _appointment_Service.Get_My_PatientsAsync(currentUserId);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\AuthController.cs
+// ==========================================
+
+
+using BLL.Services.Auth;
+using Core.Dtos.Auth;
+using Core.Result;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [ApiController]
+    [Route("api/auth")]
+    public class AuthController : ControllerBase
+    {
+        private readonly IAuth_Service _auth_Service;
+
+        public AuthController(IAuth_Service auth_Service)
+        {
+            _auth_Service = auth_Service;
+        }
+
+        [HttpPost("register/pet-owner")]
+        [ProducesResponseType(typeof(Auth_Response_Dto), StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> Register_Pet_Owner([FromBody] Register_Pet_Owner_Dto dto)
+        {
+            var result = await _auth_Service.Register_Pet_Owner_Async(dto);
+            return Build_Response(result);
+        }
+
+        [HttpPost("register/doctor")]
+        [ProducesResponseType(typeof(Auth_Response_Dto), StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> Register_Doctor([FromBody] Register_Doctor_Dto dto)
+        {
+            var result = await _auth_Service.Register_Doctor_Async(dto);
+            return Build_Response(result);
+        }
+
+        [HttpPost("login")]
+        [ProducesResponseType(typeof(Auth_Response_Dto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> Login([FromBody] Login_Dto dto)
+        {
+            var result = await _auth_Service.Login_Async(dto);
+            return Build_Response(result);
+        }
+
+        private IActionResult Build_Response<T>(Service_Result<T> result)
+        {
+            if (result.Is_Success)
+                return StatusCode(result.Status_Code, result.Data);
+
+            return StatusCode(result.Status_Code, new { Errors = result.Errors });
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\BasketController.cs
+// ==========================================
+
+
+using Core.Dtos.Marketplace;
+using Core.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/basket")]
+    [Authorize]
+    public class BasketController : PawPaw_Api_Controller
+    {
+        private readonly IBasket_Service _basket_Service;
+
+        public BasketController(IBasket_Service basket_Service)
+        {
+            _basket_Service = basket_Service;
+        }
+
+        /// <summary>Returns the current user's basket with items, totals, and prices.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_My_Basket()
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var result = await _basket_Service.Get_My_Basket_Async(current_User_Id);
+            return Ok(result.Data);
+        }
+
+        /// <summary>Adds a product to the basket. If item already exists, quantity is incremented.</summary>
+        [HttpPost]
+        public async Task<IActionResult> Add_Item([FromBody] Basket_Add_Item_Dto dto)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var result = await _basket_Service.Add_Item_Async(current_User_Id, dto);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Sets the quantity of an existing basket item to an exact value.</summary>
+        [HttpPut("{productId:int}")]
+        public async Task<IActionResult> Update_Item(int productId, [FromBody] Basket_Update_Item_Dto dto)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var result = await _basket_Service.Update_Item_Async(current_User_Id, productId, dto);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Removes a single item from the basket.</summary>
+        [HttpDelete("{productId:int}")]
+        public async Task<IActionResult> Remove_Item(int productId)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var result = await _basket_Service.Remove_Item_Async(current_User_Id, productId);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Clears the entire basket.</summary>
+        [HttpDelete]
+        public async Task<IActionResult> Clear()
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var result = await _basket_Service.Clear_Async(current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Basket cleared." });
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\CategoriesController.cs
+// ==========================================
+
+
+using Core.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/categories")]
+    [Authorize]
+    public class CategoriesController : PawPaw_Api_Controller
+    {
+        private readonly ICategory_Service _category_Service;
+
+        public CategoriesController(ICategory_Service category_Service)
+        {
+            _category_Service = category_Service;
+        }
+
+        /// <summary>Returns all categories (medicine, food, toys, etc.).</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All()
+        {
+            var result = await _category_Service.Get_All_Async();
+            return Ok(result.Data);
+        }
+
+        /// <summary>Returns a single category by id.</summary>
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> Get_By_Id(int id)
+        {
+            var result = await _category_Service.Get_By_Id_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\CommentsController.cs
+// ==========================================
+
+
+using Core.Dtos.Comments;
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [Route("api")]
+    [Authorize]
+    public class CommentsController : PawPaw_Api_Controller
+    {
+        private readonly IComment_Service _comment_Service;
+        private readonly IFile_Service _file_Service;
+
+        public CommentsController(IComment_Service comment_Service, IFile_Service file_Service)
+        {
+            _comment_Service = comment_Service;
+            _file_Service = file_Service;
+        }
+
+        /// <summary>Returns the paginated comments for a post.</summary>
+        [HttpGet("posts/{postId:int}/comments")]
+        public async Task<IActionResult> Get_For_Post(int postId, [FromQuery] Comment_Params commentParams)
+        {
+            var current_User_Id = Get_Current_User_Id() ?? string.Empty;
+            var result = await _comment_Service.Get_For_Post_Async(postId, commentParams, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Adds a comment to a post. Optional photo via multipart upload.</summary>
+        [HttpPost("posts/{postId:int}/comments")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> Create(
+            int postId,
+            [FromForm] string? content,
+            IFormFile? photo)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null) return Unauthorized();
+
+            var dto = new Comment_Create_Dto { Content = content };
+
+            if (photo is { Length: > 0 })
+            {
+                using var stream = photo.OpenReadStream();
+                dto.Photo = await _file_Service.Save_Async(stream, photo.FileName, "comments");
+            }
+
+            var result = await _comment_Service.Create_Async(postId, dto, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return StatusCode(201, result.Data);
+        }
+
+        /// <summary>Updates the caller's own comment.</summary>
+        [HttpPut("comments/{id:int}")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> Update(
+            int id,
+            [FromForm] string? content,
+            IFormFile? photo,
+            [FromForm] bool remove_photo = false)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null) return Unauthorized();
+
+            var dto = new Comment_Update_Dto
+            {
+                Content = content,
+                Remove_Photo = remove_photo
+            };
+
+            if (photo is { Length: > 0 })
+            {
+                using var stream = photo.OpenReadStream();
+                dto.Photo = await _file_Service.Save_Async(stream, photo.FileName, "comments");
+            }
+
+            var result = await _comment_Service.Update_Async(id, dto, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Soft-deletes the caller's own comment.</summary>
+        [HttpDelete("comments/{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null) return Unauthorized();
+
+            var result = await _comment_Service.Delete_Async(id, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Comment deleted successfully." });
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\Comment_LikesController.cs
+// ==========================================
+
+
+using Core.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/comments/{commentId:int}")]
+    [Authorize]
+    public class Comment_LikesController : PawPaw_Api_Controller
+    {
+        private readonly IComment_Like_Service _comment_Like_Service;
+
+        public Comment_LikesController(IComment_Like_Service comment_Like_Service)
+        {
+            _comment_Like_Service = comment_Like_Service;
+        }
+
+        /// <summary>Likes a comment for the caller. Idempotent revival of soft-deleted likes.</summary>
+        [HttpPost("like")]
+        public async Task<IActionResult> Like(int commentId)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null) return Unauthorized();
+
+            var result = await _comment_Like_Service.Like_Async(commentId, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Comment liked." });
+        }
+
+        /// <summary>Removes the caller's like (soft delete).</summary>
+        [HttpDelete("like")]
+        public async Task<IActionResult> Unlike(int commentId)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null) return Unauthorized();
+
+            var result = await _comment_Like_Service.Unlike_Async(commentId, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Comment unliked." });
+        }
+
+        /// <summary>Returns all users who have liked this comment.</summary>
+        [HttpGet("likes")]
+        public async Task<IActionResult> Get_Likers(int commentId)
+        {
+            var result = await _comment_Like_Service.Get_Likers_Async(commentId);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\DoctorsController.cs
+// ==========================================
+
+
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;  // Add this using
+
+namespace PawPaw.Controllers
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    [Authorize]
+    public class DoctorsController : ControllerBase   // unchanged
+    {
+        private readonly IDoctorService _doctor_Service;
+
+        public DoctorsController(IDoctorService doctor_Service)
+        {
+            _doctor_Service = doctor_Service;
+        }
+
+        /// <summary>Returns a paginated, filterable list of all doctors.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] Doctor_Params doctorParams)
+        {
+            var result = await _doctor_Service.Get_All_Async(doctorParams);
+            return Ok(result);
+        }
+
+        /// <summary>Returns a single doctor by their user ID.</summary>
+        [HttpGet("{id}")]
+        public async Task<IActionResult> Get_By_Id(string id)
+        {
+            var result = await _doctor_Service.Get_By_Id_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Get current doctor's own profile</summary>
+        [HttpGet("me")]
+        public async Task<IActionResult> Get_My_Profile()
+        {
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (currentUserId is null)
+                return Unauthorized();
+
+            var result = await _doctor_Service.Get_My_ProfileAsync(currentUserId);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\OrdersController.cs
+// ==========================================
+
+
+using Core.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/orders")]
+    [Authorize]
+    public class OrdersController : PawPaw_Api_Controller
+    {
+        private readonly IOrder_Service _order_Service;
+
+        public OrdersController(IOrder_Service order_Service)
+        {
+            _order_Service = order_Service;
+        }
+
+        /// <summary>Checkout: converts the user's basket into N order rows then clears the basket.</summary>
+        [HttpPost]
+        public async Task<IActionResult> Checkout()
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var result = await _order_Service.Checkout_Async(current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return StatusCode(201, result.Data);
+        }
+
+        /// <summary>Returns the current user's order history (newest first).</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_My_Orders()
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var result = await _order_Service.Get_My_Orders_Async(current_User_Id);
+            return Ok(result.Data);
+        }
+
+        /// <summary>Returns a single order owned by the current user.</summary>
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> Get_By_Id(int id)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var result = await _order_Service.Get_By_Id_Async(id, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\PawPaw_Api_Controller.cs
+// ==========================================
+
+
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+
+namespace PawPaw.Controllers
+{
+    [ApiController]
+    public abstract class PawPaw_Api_Controller : ControllerBase
+    {
+        protected string? Get_Current_User_Id()
+            => User.FindFirstValue(ClaimTypes.NameIdentifier);
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\PostsController.cs
+// ==========================================
+
+
+using Core.Dtos.Posts;
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/posts")]
+    [Authorize]
+    public class PostsController : PawPaw_Api_Controller
+    {
+        private readonly IPost_Service _post_Service;
+        private readonly IFile_Service _file_Service;
+
+        public PostsController(IPost_Service post_Service, IFile_Service file_Service)
+        {
+            _post_Service = post_Service;
+            _file_Service = file_Service;
+        }
+
+        /// <summary>Returns the global feed (newest first). Supports pagination and optional ?user_id= filter.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] Post_Params postParams)
+        {
+            var current_User_Id = Get_Current_User_Id() ?? string.Empty;
+            var result = await _post_Service.Get_All_Async(postParams, current_User_Id);
+            return Ok(result);
+        }
+
+        /// <summary>Returns a single post with likes_count and comments_count.</summary>
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> Get_By_Id(int id)
+        {
+            var current_User_Id = Get_Current_User_Id() ?? string.Empty;
+            var result = await _post_Service.Get_By_Id_Async(id, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>
+        /// Creates a new post. Accepts multipart/form-data with optional Photo and Video files.
+        /// </summary>
+        [HttpPost]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> Create(
+            [FromForm] string? content,
+            IFormFile? photo,
+            IFormFile? video)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var dto = new Post_Create_Dto { Content = content };
+
+            if (photo is { Length: > 0 })
+            {
+                using var stream = photo.OpenReadStream();
+                dto.Photo = await _file_Service.Save_Async(stream, photo.FileName, "posts");
+            }
+
+            if (video is { Length: > 0 })
+            {
+                using var stream = video.OpenReadStream();
+                dto.Video = await _file_Service.Save_Async(stream, video.FileName, "posts");
+            }
+
+            var result = await _post_Service.Create_Async(dto, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return StatusCode(201, result.Data);
+        }
+
+        /// <summary>Updates the caller's own post. Photo and Video can be replaced or removed.</summary>
+        [HttpPut("{id:int}")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> Update(
+            int id,
+            [FromForm] string? content,
+            IFormFile? photo,
+            IFormFile? video,
+            [FromForm] bool remove_photo = false,
+            [FromForm] bool remove_video = false)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var dto = new Post_Update_Dto
+            {
+                Content = content,
+                Remove_Photo = remove_photo,
+                Remove_Video = remove_video
+            };
+
+            if (photo is { Length: > 0 })
+            {
+                using var stream = photo.OpenReadStream();
+                dto.Photo = await _file_Service.Save_Async(stream, photo.FileName, "posts");
+            }
+
+            if (video is { Length: > 0 })
+            {
+                using var stream = video.OpenReadStream();
+                dto.Video = await _file_Service.Save_Async(stream, video.FileName, "posts");
+            }
+
+            var result = await _post_Service.Update_Async(id, dto, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Soft-deletes the caller's own post.</summary>
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var result = await _post_Service.Delete_Async(id, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Post deleted successfully." });
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\Post_LikesController.cs
+// ==========================================
+
+
+using Core.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/posts/{postId:int}")]
+    [Authorize]
+    public class Post_LikesController : PawPaw_Api_Controller
+    {
+        private readonly IPost_Like_Service _post_Like_Service;
+
+        public Post_LikesController(IPost_Like_Service post_Like_Service)
+        {
+            _post_Like_Service = post_Like_Service;
+        }
+
+        /// <summary>Likes a post for the caller. Idempotent revival of soft-deleted likes.</summary>
+        [HttpPost("like")]
+        public async Task<IActionResult> Like(int postId)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null) return Unauthorized();
+
+            var result = await _post_Like_Service.Like_Async(postId, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Post liked." });
+        }
+
+        /// <summary>Removes the caller's like (soft delete).</summary>
+        [HttpDelete("like")]
+        public async Task<IActionResult> Unlike(int postId)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null) return Unauthorized();
+
+            var result = await _post_Like_Service.Unlike_Async(postId, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Post unliked." });
+        }
+
+        /// <summary>Returns all users who have liked this post.</summary>
+        [HttpGet("likes")]
+        public async Task<IActionResult> Get_Likers(int postId)
+        {
+            var result = await _post_Like_Service.Get_Likers_Async(postId);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\ProductsController.cs
+// ==========================================
+
+
+using Core.Dtos.Marketplace;
+using Core.Interfaces;
+using Core.Params;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/products")]
+    [Authorize]
+    public class ProductsController : PawPaw_Api_Controller
+    {
+        private readonly IProduct_Service _product_Service;
+        private readonly IFile_Service _file_Service;
+
+        private const string Product_Pic_Folder = "products";
+
+        public ProductsController(IProduct_Service product_Service, IFile_Service file_Service)
+        {
+            _product_Service = product_Service;
+            _file_Service = file_Service;
+        }
+
+        /// <summary>
+        /// Returns paginated products. Filter by ?category_id=, ?animal_type_id=, ?search=
+        /// Sort with ?sort=name_asc|name_desc|price_asc|price_desc.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> Get_All([FromQuery] Product_Params @params)
+        {
+            var result = await _product_Service.Get_All_Async(@params);
+            return Ok(result.Data);
+        }
+
+        /// <summary>Returns a single product with seller, animal type, and category info.</summary>
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> Get_By_Id(int id)
+        {
+            var result = await _product_Service.Get_By_Id_Async(id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Creates a product. Accepts multipart/form-data with optional Pic file.</summary>
+        [HttpPost]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> Create(
+            [FromForm] int animal_type_id,
+            [FromForm] string name,
+            [FromForm] decimal price,
+            [FromForm] string? description,
+            IFormFile? pic)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var dto = new Product_Create_Dto
+            {
+                Animal_Type_Id = animal_type_id,
+                Name = name,
+                Description = description,
+                Price = price
+            };
+
+            if (pic is { Length: > 0 })
+            {
+                using var stream = pic.OpenReadStream();
+                dto.Pic_Url = await _file_Service.Save_Async(stream, pic.FileName, Product_Pic_Folder);
+            }
+
+            var result = await _product_Service.Create_Async(dto, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return StatusCode(201, result.Data);
+        }
+
+        /// <summary>Updates the caller's own product. Pic is optional â€” omit to keep existing.</summary>
+        [HttpPut("{id:int}")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> Update(
+            int id,
+            [FromForm] int animal_type_id,
+            [FromForm] string name,
+            [FromForm] decimal price,
+            [FromForm] string? description,
+            IFormFile? pic)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var dto = new Product_Update_Dto
+            {
+                Animal_Type_Id = animal_type_id,
+                Name = name,
+                Description = description,
+                Price = price
+            };
+
+            if (pic is { Length: > 0 })
+            {
+                using var stream = pic.OpenReadStream();
+                dto.Pic_Url = await _file_Service.Save_Async(stream, pic.FileName, Product_Pic_Folder);
+            }
+
+            var result = await _product_Service.Update_Async(id, dto, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+
+        /// <summary>Soft-deletes the caller's own product.</summary>
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var current_User_Id = Get_Current_User_Id();
+            if (current_User_Id is null)
+                return Unauthorized();
+
+            var result = await _product_Service.Delete_Async(id, current_User_Id);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(new { message = "Product deleted successfully." });
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Controllers\StrayPetsController.cs
+// ==========================================
+
+
+using Core.Dtos.StrayPets;
+using Core.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+
+namespace PawPaw.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    [Authorize]
+    public class StrayPetsController : ControllerBase
+    {
+        private readonly IStrayPet_Service _strayPetService;
+
+        public StrayPetsController(IStrayPet_Service strayPetService)
+        {
+            _strayPetService = strayPetService;
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Create([FromForm] Create_StrayPet_Dto dto)
+        {
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (currentUserId is null)
+                return Unauthorized();
+
+            var result = await _strayPetService.Create_Async(dto, currentUserId);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return StatusCode(201, result.Data);
+        }
+
+        [HttpGet("nearby")]
+        public async Task<IActionResult> GetNearby(double lat, double lng, double radius = 10, string? status = null)
+        {
+            var result = await _strayPetService.Get_Nearby_Async(lat, lng, radius, status);
+            return Ok(result.Data);
+        }
+
+        [HttpPut("{id}/status")]
+        public async Task<IActionResult> UpdateStatus(int id, [FromBody] Update_StrayPet_Status_Dto dto)
+        {
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (currentUserId is null)
+                return Unauthorized();
+
+            var result = await _strayPetService.Update_Status_Async(id, dto, currentUserId);
+            if (!result.Is_Success)
+                return StatusCode(result.Status_Code, new { errors = result.Errors });
+
+            return Ok(result.Data);
+        }
+    }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Properties\launchSettings.json
+// ==========================================
+
+
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "http": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "launchUrl": "swagger",
+      "applicationUrl": "http://localhost:5284",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    "https": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "launchUrl": "swagger",
+      "applicationUrl": "https://localhost:7025;http://localhost:5284",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\appsettings.Development.json
+// ==========================================
+
+
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\appsettings.json
+// ==========================================
+
+
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=db51470.public.databaseasp.net; Database=db51470; User Id=db51470; Password=4Tq%_8JsZw9?; Encrypt=False; MultipleActiveResultSets=True;"
+                             //"Server=db51470.public.databaseasp.net; Database=db51470; User Id=db51470; Password=4Tq%_8JsZw9?; Encrypt=False; MultipleActiveResultSets=True;"
+                             //"Server=.;Database=PawPawDB;Trusted_Connection=True;MultipleActiveResultSets=True;TrustServerCertificate=True"
+  },
+  "Jwt": {
+    "Issuer": "PawPaw",
+    "Audience": "PawPawClient",
+    "Secret_Key": "DEV_ONLY_REPLACE_THIS_SECRET_KEY_AT_LEAST_32_CHARS_LONG_!!",
+    "Access_Token_Expiration_Minutes": 60
+  },
+  "Admin": {
+    "Email": "admin@pawpaw.com",
+    "User_Name": "admin",
+    "Password": "Admin@123",
+    "Full_Name": "System Administrator",
+    "Phone_Number": "0000000000"
+  },
+  "AI": {
+    "ApiUrl": "https://your-friend-deployed-url.com/api/chat" // ask your friend for the exact endpoint
+  }
+}
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\PawPaw.csproj
+// ==========================================
+
+
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.13" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BLL\BLL.csproj" />
+    <ProjectReference Include="..\DAL\DAL.csproj" />
+    <ProjectReference Include="..\services\services.csproj" />
+  </ItemGroup>
+
+</Project>
+
+
+// ==========================================
+// File: C:\Users\DELL\Desktop\Graduation project\PPAWPPAW\PawPaw\PawPaw\PawPaw\Program.cs
+// ==========================================
+
+
+using BLL.DependencyInjection;
+using Core.Settings;
+using DAL.DependencyInjection;
+using DAL.Data;
+using DAL.Data.Seeding;
+using DAL.Models;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using System.Text;
+
+namespace PawPaw
+{
+    public class Program
+    {
+        public static async Task Main(string[] args)
+        {
+            var builder = WebApplication.CreateBuilder(args);
+
+            // 1. Settings Configuration
+            builder.Services.Configure<Jwt_Settings>(
+                builder.Configuration.GetSection(Jwt_Settings.Section_Name));
+            builder.Services.Configure<Admin_Settings>(
+                builder.Configuration.GetSection(Admin_Settings.Section_Name));
+
+            // 2. JWT & Connection String Retrieval
+            var jwt_Settings = builder.Configuration
+                .GetSection(Jwt_Settings.Section_Name)
+                .Get<Jwt_Settings>()
+                ?? throw new InvalidOperationException("JWT settings are missing in configuration.");
+
+            var connection_String = builder.Configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("Default connection string is missing.");
+
+            // 3. Database & Identity
+            builder.Services.AddDbContext<PawPawDbContext>(options =>
+                options.UseSqlServer(connection_String));
+
+            builder.Services
+                .AddIdentity<User, IdentityRole>(options =>
+                {
+                    options.Password.RequiredLength = 6;
+                    options.Password.RequireNonAlphanumeric = false;
+                    options.Password.RequireUppercase = true;
+                    options.Password.RequireDigit = true;
+                    options.Password.RequireLowercase = true;
+                    options.User.RequireUniqueEmail = true;
+                })
+                .AddEntityFrameworkStores<PawPawDbContext>()
+                .AddDefaultTokenProviders();
+
+            // 4. Authentication & JWT Bearer
+            builder.Services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.SaveToken = true;
+                    options.RequireHttpsMetadata = false;
+                    options.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = jwt_Settings.Issuer,
+                        ValidAudience = jwt_Settings.Audience,
+                        IssuerSigningKey = new SymmetricSecurityKey(
+                            Encoding.UTF8.GetBytes(jwt_Settings.Secret_Key)),
+                        ClockSkew = TimeSpan.Zero
+                    };
+                });
+
+            builder.Services.AddAuthorization();
+
+            // 5. CORS (Critical for Flutter communication)
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("AllowAll", policy =>
+                {
+                    policy.AllowAnyOrigin()
+                          .AllowAnyMethod()
+                          .AllowAnyHeader();
+                });
+            });
+
+            // 6. Custom Project Services (BLL, DAL, Seeding)
+            builder.Services.Add_BLL_Services();
+            builder.Services.Add_DAL_Services();
+            builder.Services.AddScoped<IData_Seeder, Data_Seeder>();
+
+            builder.Services.AddControllers();
+            builder.Services.AddEndpointsApiExplorer();
+
+            // 7. Swagger Generation Configuration
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.SwaggerDoc("v1", new OpenApiInfo
+                {
+                    Title = "PawPaw API",
+                    Version = "v1",
+                    Description = "PawPaw multi-feature API (Doctors, Social, Marketplace)."
+                });
+
+                var jwt_Scheme = new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Description = "Enter: Bearer {your JWT token}",
+                    In = ParameterLocation.Header,
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    Reference = new OpenApiReference
+                    {
+                        Id = JwtBearerDefaults.AuthenticationScheme,
+                        Type = ReferenceType.SecurityScheme
+                    }
+                };
+
+                options.AddSecurityDefinition(jwt_Scheme.Reference.Id, jwt_Scheme);
+                options.AddSecurityRequirement(new OpenApiSecurityRequirement
+                {
+                    { jwt_Scheme, Array.Empty<string>() }
+                });
+            });
+
+            var app = builder.Build();
+
+            // 8. Auto-Seed Database
+            using (var scope = app.Services.CreateScope())
+            {
+                var seeder = scope.ServiceProvider.GetRequiredService<IData_Seeder>();
+                await seeder.Seed_Async();
+            }
+
+            // 9. Middleware Pipeline (Order Matters!)
+
+            // Swagger enabled for Production (MonsterASP)
+            app.UseSwagger();
+            app.UseSwaggerUI(options =>
+            {
+                // Using relative path "./v1/swagger.json" for better IIS compatibility
+                options.SwaggerEndpoint("./v1/swagger.json", "PawPaw API v1");
+            });
+
+            app.UseHttpsRedirection();
+            app.UseStaticFiles();
+
+            // Apply CORS before Authentication
+            app.UseCors("AllowAll");
+
+            app.UseAuthentication();
+            app.UseAuthorization();
+
+            app.MapControllers();
+
+            await app.RunAsync();
+        }
+    }
+}

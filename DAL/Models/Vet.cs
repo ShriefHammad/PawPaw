@@ -1,20 +1,22 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace DAL.Models
 {
     public class Vet : User
     {
-        // user id as a fk 
-        [Required]
-        public string specialization {  get; set; }
+        [Required, MaxLength(150)]
+        public string Specialization { get; set; } = string.Empty;
 
         [Required]
-        public string CV { get; set; }
-        public  ICollection<Appointment> Appointments { get; set; } = new HashSet<Appointment>();
+        public string CV { get; set; } = string.Empty;
+
+        public ICollection<Vet_Availability> Vet_Availabilities { get; set; }
+            = new HashSet<Vet_Availability>();
+
+        public ICollection<Appointment> Appointments { get; set; }
+            = new HashSet<Appointment>();
+
+        public ICollection<Vet_Rating> Vet_Ratings_Received { get; set; }
+            = new HashSet<Vet_Rating>();
     }
 }
